@@ -1,0 +1,24 @@
+footylab
+Copyright 2025-2026 the footylab authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party software it uses (installed separately, not bundled):
+- RF-DETR (https://github.com/roboflow/rf-detr), Roboflow, Apache License 2.0: detection and keypoint models.
+- trackers (https://github.com/roboflow/trackers), Roboflow, Apache License 2.0: BoT-SORT tracking.
+- DuckDB, NumPy, pandas, OpenCV, PyTorch, scikit-learn, supervision and others under their own
+  permissive licences (MIT, BSD, Apache 2.0).
+
+Trained models (published separately on Hugging Face, nitpreet22/footylab) were trained on these
+datasets from Roboflow Universe, each licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/):
+- "afl player", Nitpreets Workspace, version 1: player, umpire and ball detector.
+- "sport-keypoints", Nitpreets Workspace, version 4 (extends sportscvanalysis/sport-keypoints), and
+  "afl-keypoint-detection", aeyron, version 2: ground keypoints, together with the author's own labels.
+docs/third-party-datasets.md lists every dataset with its link and version. CC BY 4.0 covers the
+labels as published; the match footage in the images belongs to its broadcasters.
+
+Laws of the game referenced in objects/formation.py and objects/team.py: Laws of Australian Football
+2025, AFL.
+
+Match data and video are not part of this repository. Champion Data transaction exports and
+broadcast footage are licensed separately by their owners.

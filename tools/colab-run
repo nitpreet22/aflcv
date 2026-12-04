@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Runs a script on Google Colab with `colab run`, retrying when Colab can't provide a machine
+# (quota, no free GPU, rate limit) and failing fast when the script itself fails.
+#
+#   tools/colab-run [--attempts N] [--wait SECONDS] [--timeout SECONDS] -- <colab run args>
+#   e.g. tools/colab-run -- --gpu T4 train.py --epochs 20
+#
+#   --attempts  how many times to try in all (default 5)
+#   --wait      first wait between attempts; doubles each time, capped at an hour (default 120)
+#   --timeout   execution timeout passed to colab run (default 6 hours; colab's own is 30 s)
+#
+# Output goes to the terminal and to logs/colab/<UTC time>.log. The last line says what
+# happened: done, script failed (not retried), or Colab unavailable after N attempts.
+# Exit status: 0 done, 1 script failed, 2 Colab unavailable, 64 bad usage.
+#
+# Which failures count as "Colab unavailable" is matched on the CLI's output (CAPACITY_PATTERN
+# below). The patterns are a first guess from Colab's usual messages; refine them when a real
+# failure is misclassified.
+set -uo pipefail
+
+readonly CAPACITY_PATTERN='quota|usage limit|RESOURCE_EXHAUSTED|429|Too Many Requests|unavailable|no backend|cannot connect to a GPU|capacity|try again later'
+
+attempts=5
+wait_seconds=120
+timeout_seconds=21600
+while [[ $# -gt 0 && $1 != -- ]]; do
+  case $1 in
+    --attempts) attempts=$2; shift 2 ;;
+    --wait) wait_seconds=$2; shift 2 ;;
+    --timeout) timeout_seconds=$2; shift 2 ;;
+    *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 64 ;;
+  esac
+done
+if [[ ${1:-} != -- || $# -lt 2 ]]; then
+  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+  exit 64
+fi
+shift
+
+log_dir=logs/colab
+mkdir -p "$log_dir"
+log_file=$log_dir/$(date -u +%Y%m%dT%H%M%SZ).log
+
+for attempt in $(seq 1 "$attempts"); do
+  echo "colab-run: attempt $attempt of $attempts: colab run --timeout $timeout_seconds $*" | tee -a "$log_file"
+  colab run --timeout "$timeout_seconds" "$@" 2>&1 | tee -a "$log_file"
+  status=${PIPESTATUS[0]}
+
+  if [[ $status -eq 0 ]]; then
+    echo "colab-run: done (attempt $attempt; log $log_file)" | tee -a "$log_file"
+    exit 0
+  fi
+  # Only this attempt's output decides: earlier attempts are in the log too.
+  if ! tail -n 40 "$log_file" | grep -q -i -E "$CAPACITY_PATTERN"; then
+    echo "colab-run: script failed with exit $status; not retried (log $log_file)" | tee -a "$log_file"
+    exit 1
+  fi
+  if [[ $attempt -lt $attempts ]]; then
+    echo "colab-run: Colab unavailable (exit $status); waiting ${wait_seconds}s before retrying" | tee -a "$log_file"
+    sleep "$wait_seconds"
+    wait_seconds=$(( wait_seconds * 2 > 3600 ? 3600 : wait_seconds * 2 ))
+  fi
+done
+
+echo "colab-run: Colab unavailable after $attempts attempts; giving up (log $log_file)" | tee -a "$log_file"
+exit 2
