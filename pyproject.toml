@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "australian-football-analytics"
+version = "0.3.0"
+description = "Analyse Australian rules football matches: stats, chain search, clips and multi-camera player tracking."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.11"
+keywords = ["afl", "australian-football", "sports-analytics", "computer-vision", "tracking"]
+# The core (data loading, stats, search) stays light; computer vision and plotting are extras.
+dependencies = [
+  "duckdb>=1.1",
+  "numpy>=1.26",
+  "openpyxl>=3.1",
+  "pandas>=2.2",
+  "pyarrow>=15",
+]
+
+[project.optional-dependencies]
+cv = [
+  "opencv-python>=4.9",
+  "PyYAML>=6.0",
+  "torch>=2.2",
+  "trackers>=2.7",  # roboflow/trackers, Apache 2.0: BoT-SORT for players and umpires
+  "rfdetr>=1.12.1",  # Roboflow RF-DETR, Apache 2.0: the detector and ground keypoint models (1.12.1 gives the
+                     # same outputs as the development build the models were trained with)
+  "scikit-learn>=1.4",  # objects.team: splitting and classifying the teams by colour
+  "Pillow>=10.1",  # objects.replay: text on the replays, with Pillow's own scalable font
+]
+models = [
+  "scikit-learn>=1.4",
+  "xgboost>=2.0",
+]
+# A bundled ffmpeg for clips, for machines without one on PATH (run as a separate program).
+video = [
+  "imageio-ffmpeg>=0.5",
+]
+plot = [
+  "matplotlib>=3.8",
+  "mplfooty>=0.3",
+]
+inference = [
+  "transformers>=4.43",
+  "Pillow>=10.0",
+]
+dev = [
+  "imageio-ffmpeg>=0.5",
+  "pytest>=8.0",
+  "scikit-learn>=1.4",
+  "xgboost>=2.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/nitpreet22/australian-football-analytics"
+Models = "https://huggingface.co/nitpreet22/australian-football-analytics"
+
+[project.scripts]
+footylab = "footylab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

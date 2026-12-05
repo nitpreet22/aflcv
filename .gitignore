@@ -1,0 +1,10 @@
+assets/
+training_data/
+__pycache__/
+*.py[cod]
+mplfooty/
+outputs/
+logs/
+.venv/
+warehouse/
+*.egg-info/

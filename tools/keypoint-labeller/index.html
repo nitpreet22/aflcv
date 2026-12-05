@@ -1,0 +1,1091 @@
+<title>AFL Ground Keypoints</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: an analyst's bench. Frame on the left (the work), ground diagram and controls on the right, frame queue below. Dark only: footage reads best on a dark surround. */
+:root {
+  --bg: #0f1412;
+  --panel: #171e1b;
+  --panel-2: #1f2824;
+  --line: #2d3833;
+  --fg: #e8eee9;
+  --muted: #93a39a;
+  --marking: #ffffff;
+  --accent: #ffd23f;        /* hi-vis umpire yellow: placed points, primary actions */
+  --template: #ff5fd2;      /* projected ground template */
+  --projected: #4fe3ff;     /* keypoints the template places */
+  --good: #5fd38a;
+  --warn: #f2a93b;
+  --bad: #ff6b5f;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+html, body { background: var(--bg); color: var(--fg); }
+body { font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+.page { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 28px; display: grid; gap: 14px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.02em; margin: 0; text-wrap: balance; }
+h1 { font-size: 26px; text-transform: uppercase; }
+h2 { font-size: 17px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+button, input, select { font: inherit; color: inherit; }
+button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--accent); color: #1b1600; border-color: var(--accent); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--muted); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 20px; }
+.tally { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 13px; }
+.tally b { color: var(--fg); font-weight: 600; }
+.banner { border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); padding: 8px 12px; border-radius: 6px; }
+
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
+@media (max-width: 980px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+
+.stage-wrap { display: grid; gap: 8px; min-width: 0; }
+.stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stage-bar .frame-name { font-family: var(--font-mono); font-size: 13px; margin-right: auto; }
+.stage { position: relative; background: #000; border-radius: 6px; overflow: hidden; touch-action: none; user-select: none; }
+.stage canvas.view { display: block; width: 100%; cursor: crosshair; }
+.stage.panning canvas.view { cursor: grabbing; }
+.loupe { position: absolute; top: 8px; width: 168px; height: 168px; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; background: #000; }
+.loupe.at-right { right: 8px; } .loupe.at-left { left: 8px; }
+.stage-hint { position: absolute; left: 8px; bottom: 8px; right: 8px; pointer-events: none; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.stage-hint span { background: rgb(0 0 0 / 0.62); padding: 3px 7px; border-radius: 4px; }
+.fit { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 13px; color: var(--muted); }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+.pill.good { color: var(--good); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); } .pill.idle { color: var(--muted); }
+.problem { color: var(--bad); font-weight: 500; }
+
+aside.side { display: grid; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 10px; }
+.diagram svg { width: 100%; height: auto; display: block; max-height: 330px; }
+.diagram .marking { fill: none; stroke: var(--marking); stroke-opacity: 0.55; stroke-width: 0.7; }
+.diagram .marking.approx { stroke-dasharray: 2.5 2; stroke-opacity: 0.35; }
+.diagram .camera { fill: var(--muted); font-family: var(--font-body); font-size: 7px; }
+.kp { cursor: pointer; }
+.kp .dot { fill: var(--panel); stroke: var(--muted); stroke-width: 0.8; }
+.kp.intersection .dot { stroke: var(--fg); }
+.kp.in-frame .dot { stroke: var(--projected); }
+.kp.placed .dot { fill: var(--accent); stroke: #1b1600; }
+.kp.covered .dot { fill: var(--panel); stroke: var(--muted); stroke-dasharray: 1 1; }
+.kp.selected .ring { stroke: var(--accent); stroke-width: 1; fill: none; }
+.kp .ring { fill: none; stroke: none; }
+.kp:hover .dot { stroke-width: 1.4; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+.swatch.diamond { border-radius: 1px; transform: rotate(45deg) scale(0.85); border-color: var(--muted); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; border: 1.5px solid; }
+.selected-point { min-height: 58px; }
+.selected-point .name { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+.selected-point .kind { font-size: 12px; color: var(--muted); }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.actions .wide { grid-column: 1 / -1; }
+label.note { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+label.note input { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.save-state { font-size: 12px; color: var(--muted); }
+
+.queue { display: grid; gap: 8px; }
+.queue-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { font-family: var(--font-mono); font-size: 12px; padding: 3px 7px; border-radius: 5px; border-left: 4px solid var(--line); }
+.chip.done { border-left-color: var(--good); } .chip.skipped { border-left-color: var(--muted); color: var(--muted); }
+.chip.in_progress { border-left-color: var(--warn); }
+.chip[aria-current="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+details.guide { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+details.guide summary { cursor: pointer; font-family: var(--font-display); font-weight: 700; font-size: 17px; text-transform: uppercase; letter-spacing: 0.05em; }
+.guide-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 28px; margin-top: 8px; }
+.guide-body p, .guide-body li { max-width: 65ch; }
+.guide-body h3 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); margin-top: 6px; }
+.guide-body ul, .guide-body ol { padding-left: 18px; margin: 4px 0; }
+@media (prefers-reduced-motion: no-preference) { .chip, button { transition: border-color 120ms; } }
+</style>
+
+<div class="page">
+  <header class="top">
+    <div>
+      <h1>AFL Ground Keypoints</h1>
+      <div class="tally" id="tally">Loading frames…</div>
+    </div>
+    <div class="stage-bar">
+      <span class="save-state" id="save-state" aria-live="polite"></span>
+      <button id="download" type="button">Download labels</button>
+    </div>
+  </header>
+  <div class="banner" id="banner" hidden></div>
+
+  <details class="guide" id="guide">
+    <summary>How to label a frame (2 minutes to read)</summary>
+    <div class="guide-body">
+      <div>
+        <h3>The idea</h3>
+        <p>Every angle shares one list of 40 ground keypoints, measured in metres. You don't place all 40: click about four painted corners, the page works out the camera's view and draws the whole ground over the frame in pink. Where the pink sits on the white lines, every keypoint is placed for you.</p>
+        <h3>Steps</h3>
+        <ol>
+          <li>Pick a point on the ground diagram. White-ringed dots are corners you can click exactly.</li>
+          <li>Click that spot on the frame. Zoom with the wheel or a pinch, drag to pan, and use the loupe.</li>
+          <li>After four corners spread across the frame, the pink template appears. Check it sits on the painted lines.</li>
+          <li>Where it doesn't, drag the keypoint nearest the gap onto the line. Each drag refits the template.</li>
+          <li>Press <kbd>Enter</kbd> to mark the frame done and move on. Press <kbd>S</kbd> to skip a frame with no ground in view, such as a crowd shot or replay graphic.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>Which way round</h3>
+        <ul>
+          <li><b>L end</b> is the goal the behind-left camera films from; <b>R end</b> is behind-right's.</li>
+          <li><b>Near wing</b> is the wing the side and broadcast cameras film from. On the diagram it's always where the camera icon sits.</li>
+          <li>The diagram turns to match each camera, so it looks like the frame.</li>
+          <li>If near and far get swapped, the fit still looks perfect but is wrong. The page warns you ("mirrored") and won't mark the frame done.</li>
+        </ul>
+        <h3>Point types</h3>
+        <ul>
+          <li><b>Corner</b> (white ring): two painted lines meet, or a post's base meets the ground. Click it exactly.</li>
+          <li><b>On a line</b> (grey ring): a set spot along an arc or a side. Click anywhere on that painted line: only how far you are across the line counts, and the point snaps along the line to its spot. Make sure it's the right line.</li>
+          <li><b>Arc meets boundary</b> (diamond): where a 50 m arc reaches the boundary. Drag it onto that crossing. It is labelled but not used to fit, because boundaries differ by ground.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Covered and off-frame</h3>
+        <ul>
+          <li>A keypoint in the frame but hidden by a player, umpire, logo or score graphic: right-click it, or select it and press <kbd>H</kbd>. Its position still counts, flagged as covered.</li>
+          <li>Keypoints outside the frame are left out automatically.</li>
+          <li>Goal posts: click where the padded post meets the grass, never higher up the post.</li>
+        </ul>
+        <h3>Quality</h3>
+        <ul>
+          <li>Aim for a fit under 2 px (green). Over 4 px (red) usually means a misplaced click or lens bend near the frame edge.</li>
+          <li>Near the frame edges, wide lenses bow the lines. Drag the keypoints there onto the real line: a dragged point keeps your position exactly.</li>
+          <li>A tight shot with fewer than four corners can still be marked done: only the points you place are labelled.</li>
+        </ul>
+        <h3>Keys</h3>
+        <p><kbd>Enter</kbd> done · <kbd>S</kbd> skip · <kbd>[</kbd> <kbd>]</kbd> previous / next · arrows nudge 1 px (<kbd>Shift</kbd> 5 px) · <kbd>H</kbd> covered · <kbd>Del</kbd> remove · <kbd>T</kbd> template · <kbd>0</kbd> reset zoom · <kbd>C</kbd> copy the last frame of this angle · <kbd>Esc</kbd> deselect</p>
+      </div>
+    </div>
+  </details>
+
+  <div class="bench">
+    <section class="stage-wrap" aria-label="Frame">
+      <div class="stage-bar">
+        <span class="frame-name" id="frame-name">–</span>
+        <button id="prev" type="button" title="Previous frame ([)">Prev</button>
+        <button id="next" type="button" title="Next frame (])">Next</button>
+        <button id="copy-previous" type="button" title="Start from the last labelled frame of this angle (C)">Copy last of angle</button>
+      </div>
+      <div class="stage" id="stage">
+        <canvas class="view" id="view" aria-label="Frame from the match video; click to place the selected keypoint"></canvas>
+        <canvas class="loupe at-right" id="loupe" width="336" height="336" hidden></canvas>
+        <div class="stage-hint"><span id="hint">Pick a keypoint on the diagram, then click it on the frame.</span><span id="zoom-level" class="mono">1.0×</span></div>
+      </div>
+      <div class="fit" id="fit"></div>
+    </section>
+
+    <aside class="side">
+      <div class="card diagram">
+        <h2 id="diagram-title">Ground</h2>
+        <div id="diagram"></div>
+        <div class="legend">
+          <span><i class="swatch" style="border-color: var(--fg)"></i>corner</span>
+          <span><i class="swatch" style="border-color: var(--projected)"></i>placed by template</span>
+          <span><i class="swatch" style="border-color: #1b1600; background: var(--accent)"></i>placed by you</span>
+          <span><i class="swatch diamond"></i>arc meets boundary</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="selected-point" id="selected-point"></div>
+        <div class="actions">
+          <button id="toggle-covered" type="button" disabled>Covered (H)</button>
+          <button id="remove-point" type="button" disabled>Remove (Del)</button>
+          <button id="clear" type="button" class="wide">Clear this frame</button>
+        </div>
+        <div class="toggles">
+          <label><input type="checkbox" id="show-template" checked> Template (T)</label>
+          <label><input type="checkbox" id="show-loupe" checked> Loupe</label>
+        </div>
+        <label class="note">Note for this frame (optional)<input id="note" type="text" maxlength="200" placeholder="e.g. lens bends the boundary"></label>
+        <div class="actions">
+          <button id="skip" type="button">Skip: no ground (S)</button>
+          <button id="done" type="button" class="primary">Done (Enter)</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <section class="queue" aria-label="Frames">
+    <div class="queue-head">
+      <h2>Frames</h2>
+      <div class="tabs" id="tabs"></div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// Data: frames.json (which frames, from `footylab keypoints frames`), schema.json (the 40 ground
+// keypoints and the markings in metres, from footylab.keypoints.schema). Labels live in the
+// artifact's db as labels/<frame id>: {frame, angle, status, placed, hidden, note, ...}.
+// A label stores only what the labeller placed; everything else is projected from the fit.
+// ---------------------------------------------------------------------------
+const MIN_FIT_POINTS = 4;
+const SAVE_DELAY_MS = 700;
+const GRAB_RADIUS_PX = 11;
+const DRAG_START_PX = 4;
+const ANGLE_LABELS = { broadcast: "Broadcast", side: "Side", behind_left: "Behind L goal", behind_right: "Behind R goal" };
+const STARTER_HINTS = {
+  behind_left: "Good first corners: the L goal posts and goal-square corners, then the centre-square corners.",
+  behind_right: "Good first corners: the R goal posts and goal-square corners, then the centre-square corners.",
+  side: "Good first corners: the centre-square corners and where the centre line meets the 10 m circle.",
+  broadcast: "Good first corners: centre-square corners, the centre circle, or the goal posts and goal square near goal.",
+};
+
+const state = {
+  manifest: null, schema: null, keypointByName: new Map(),
+  labels: new Map(),          // frame id -> saved label
+  frameIndex: 0, angleFilter: "all",
+  current: null,              // {frame, placed: {name: [x, y]}, hidden: Set, note, status}
+  dirty: false, saveTimer: null, saving: false, loadedUpdatedAt: null,
+  fit: null,                  // {H, rms, residuals: Map, mirrored, problem}
+  selected: null,
+  image: null, imageReady: false,
+  view: { scale: 1, x: 0, y: 0, fitScale: 1 },
+  showTemplate: true, showLoupe: true,
+  db: null, downloads: null, storeNote: "",
+};
+
+// ---------------------------------------------------------------------------
+// Homography (same maths as footylab.keypoints.geometry): least squares with H[2][2] = 1 after
+// moving both point sets to their centroid with mean distance sqrt(2).
+// ---------------------------------------------------------------------------
+function normaliser(points) {
+  const cx = points.reduce((s, p) => s + p[0], 0) / points.length;
+  const cy = points.reduce((s, p) => s + p[1], 0) / points.length;
+  const spread = points.reduce((s, p) => s + Math.hypot(p[0] - cx, p[1] - cy), 0) / points.length;
+  const k = spread > 0 ? Math.SQRT2 / spread : 1;
+  return [[k, 0, -k * cx], [0, k, -k * cy], [0, 0, 1]];
+}
+function matMul(a, b) {
+  return a.map((row, i) => b[0].map((_, j) => row.reduce((s, _, k) => s + a[i][k] * b[k][j], 0)));
+}
+function invert3(m) {
+  const [[a, b, c], [d, e, f], [g, h, i]] = m;
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+  const det = a * A + b * B + c * C;
+  return [[A / det, -(b * i - c * h) / det, (b * f - c * e) / det],
+          [B / det, (a * i - c * g) / det, -(a * f - c * d) / det],
+          [C / det, -(a * h - b * g) / det, (a * e - b * d) / det]];
+}
+function applyH(H, x, y) {
+  const u = H[0][0] * x + H[0][1] * y + H[0][2];
+  const v = H[1][0] * x + H[1][1] * y + H[1][2];
+  const w = H[2][0] * x + H[2][1] * y + H[2][2];
+  return { x: u / w, y: v / w, inFront: w > 0 };
+}
+// Solve the 8x8 normal equations by Gaussian elimination; null when the points are degenerate.
+function solveLinear(M, rhs) {
+  const n = rhs.length, a = M.map((row, i) => [...row, rhs[i]]);
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < n; r++) if (Math.abs(a[r][col]) > Math.abs(a[pivot][col])) pivot = r;
+    if (Math.abs(a[pivot][col]) < 1e-9) return null;
+    [a[col], a[pivot]] = [a[pivot], a[col]];
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const factor = a[r][col] / a[col][col];
+      for (let c = col; c <= n; c++) a[r][c] -= factor * a[col][c];
+    }
+  }
+  return a.map((row, i) => row[n] / row[i]);
+}
+function fitHomography(ground, image) {
+  const Ng = normaliser(ground), Ni = normaliser(image);
+  const g = ground.map(p => applyH(Ng, p[0], p[1])), q = image.map(p => applyH(Ni, p[0], p[1]));
+  const AtA = Array.from({ length: 8 }, () => new Array(8).fill(0)), Atb = new Array(8).fill(0);
+  const addRow = (row, target) => {
+    for (let i = 0; i < 8; i++) { Atb[i] += row[i] * target; for (let j = 0; j < 8; j++) AtA[i][j] += row[i] * row[j]; }
+  };
+  g.forEach((p, k) => {
+    const { x, y } = p, u = q[k].x, v = q[k].y;
+    addRow([x, y, 1, 0, 0, 0, -u * x, -u * y], u);
+    addRow([0, 0, 0, x, y, 1, -v * x, -v * y], v);
+  });
+  const h = solveLinear(AtA, Atb);
+  if (!h) return null;
+  const Hn = [[h[0], h[1], h[2]], [h[3], h[4], h[5]], [h[6], h[7], 1]];
+  const H = matMul(matMul(invert3(Ni), Hn), Ng);
+  return H.map(row => row.map(v => v / H[2][2]));
+}
+// A real camera looking down at the ground turns the ground's anticlockwise axes clockwise in
+// the image (image y points down), so the local Jacobian has a negative determinant. A positive
+// one means near/far or the two ends were swapped: the fit can look perfect and still be wrong.
+function isMirrored(H, ground) {
+  const cx = ground.reduce((s, p) => s + p[0], 0) / ground.length;
+  const cy = ground.reduce((s, p) => s + p[1], 0) / ground.length;
+  const o = applyH(H, cx, cy), ex = applyH(H, cx + 1, cy), ey = applyH(H, cx, cy + 1);
+  const det = (ex.x - o.x) * (ey.y - o.y) - (ex.y - o.y) * (ey.x - o.x);
+  return det > 0;
+}
+
+// A point clicked on a line counts only across that line: slide the click along the line to where
+// H puts the defined spot (same as footylab.keypoints.geometry.slide_along_lines).
+function slideAlongLine(H, kp, clicked) {
+  const here = applyH(H, kp.x, kp.y), ahead = applyH(H, kp.x + 0.5 * kp.along[0], kp.y + 0.5 * kp.along[1]);
+  const length = Math.hypot(ahead.x - here.x, ahead.y - here.y);
+  const dx = (ahead.x - here.x) / length, dy = (ahead.y - here.y) / length;
+  const alongBy = (clicked[0] - here.x) * dx + (clicked[1] - here.y) * dy;
+  return [clicked[0] - alongBy * dx, clicked[1] - alongBy * dy];
+}
+// Same as footylab.keypoints.geometry.fit_to_markings: start from the corners (or every click when
+// there are fewer than four), then alternate sliding line clicks and refitting until they settle.
+function fitToMarkings(corners, lines, placed) {
+  const groundOf = kp => [kp.x, kp.y];
+  const cornerGround = corners.map(groundOf), cornerImage = corners.map(kp => placed[kp.name]);
+  const lineGround = lines.map(groundOf), lineClicked = lines.map(kp => placed[kp.name]);
+  let H = corners.length >= MIN_FIT_POINTS
+    ? fitHomography(cornerGround, cornerImage)
+    : fitHomography([...cornerGround, ...lineGround], [...cornerImage, ...lineClicked]);
+  let slid = lineClicked;
+  for (let i = 0; H && lines.length && i < 50; i++) {
+    const previous = slid;
+    slid = lines.map((kp, k) => slideAlongLine(H, kp, lineClicked[k]));
+    H = fitHomography([...cornerGround, ...lineGround], [...cornerImage, ...slid]);
+    if (Math.max(...slid.map((p, k) => Math.hypot(p[0] - previous[k][0], p[1] - previous[k][1]))) < 0.01) break;
+  }
+  return H ? { H, slid } : null;
+}
+// Corners a frame still needs: a fit wants 8 equations, two per corner and one per line point.
+function cornersStillNeeded(corners, lines) {
+  return Math.max(0, Math.ceil((2 * MIN_FIT_POINTS - 2 * corners - lines) / 2), MIN_FIT_POINTS - corners - lines);
+}
+
+function refit() {
+  const cur = state.current;
+  const placedOfKind = kind => state.schema.keypoints.filter(kp => kp.kind === kind && kp.name in cur.placed);
+  const corners = placedOfKind("intersection"), lines = placedOfKind("on_line");
+  state.fit = { H: null, rms: null, residuals: new Map(), slid: new Map(), mirrored: false, problem: null,
+                points: corners.length + lines.length, needed: cornersStillNeeded(corners.length, lines.length) };
+  if (state.fit.needed > 0) return;
+  const result = fitToMarkings(corners, lines, cur.placed);
+  if (!result) { state.fit.problem = "These points can't fix the view: too many sit on one line. Add a corner off that line."; return; }
+  const { H, slid } = result;
+  lines.forEach((kp, k) => state.fit.slid.set(kp.name, slid[k]));
+  let squares = 0;
+  [...corners, ...lines].forEach(kp => {
+    const target = state.fit.slid.get(kp.name) || cur.placed[kp.name];
+    const p = applyH(H, kp.x, kp.y);
+    const error = Math.hypot(p.x - target[0], p.y - target[1]);
+    state.fit.residuals.set(kp.name, { from: target, x: p.x, y: p.y, error });
+    squares += error * error;
+  });
+  state.fit.H = H;
+  state.fit.rms = Math.sqrt(squares / state.fit.points);
+  state.fit.mirrored = isMirrored(H, [...corners, ...lines].map(kp => [kp.x, kp.y]));
+  if (state.fit.mirrored) state.fit.problem = "Mirrored: near and far wings (or the two ends) look swapped. Check the diagram against the frame.";
+}
+
+// Where each keypoint lands on this frame: your placement (a line point slid along its line to its
+// defined spot), else the template's projection.
+function keypointPosition(kp) {
+  const placed = state.fit?.slid.get(kp.name) || state.current.placed[kp.name];
+  if (placed) return { x: placed[0], y: placed[1], source: "placed" };
+  if (!state.fit || !state.fit.H || state.fit.mirrored) return null;
+  const p = applyH(state.fit.H, kp.x, kp.y);
+  if (!p.inFront || !Number.isFinite(p.x)) return null;
+  return { x: p.x, y: p.y, source: "template" };
+}
+function insideFrame(p) {
+  const f = currentFrame();
+  return p && p.x >= 0 && p.y >= 0 && p.x < f.width && p.y < f.height;
+}
+
+// ---------------------------------------------------------------------------
+// Frames and labels
+// ---------------------------------------------------------------------------
+function visibleFrames() {
+  const frames = state.manifest.frames;
+  return state.angleFilter === "all" ? frames : frames.filter(f => f.angle === state.angleFilter);
+}
+function currentFrame() { return state.manifest.frames[state.frameIndex]; }
+function labelStatus(frameId) { return state.labels.get(frameId)?.status || "unlabelled"; }
+
+function loadCurrentFromLabel() {
+  const frame = currentFrame(), saved = state.labels.get(frame.id);
+  state.current = {
+    frame: frame.id,
+    placed: saved ? structuredClone(saved.placed || {}) : {},
+    hidden: new Set(saved?.hidden || []),
+    note: saved?.note || "",
+    status: saved?.status || "unlabelled",
+  };
+  state.loadedUpdatedAt = saved?.updated_at || null;
+  state.dirty = false;
+  document.getElementById("note").value = state.current.note;
+  refit();
+}
+
+function labelDocument() {
+  const cur = state.current, frame = currentFrame();
+  return {
+    frame: cur.frame, angle: frame.angle, status: cur.status === "unlabelled" ? "in_progress" : cur.status,
+    placed: cur.placed, hidden: [...cur.hidden].sort(), note: cur.note,
+    fit_points: state.fit?.points ?? 0,
+    rms_px: state.fit?.rms == null ? null : Math.round(state.fit.rms * 100) / 100,
+    homography: state.fit?.H && !state.fit.mirrored ? state.fit.H : null,
+    schema_version: state.schema.schema_version, updated_at: new Date().toISOString(),
+  };
+}
+
+function markChanged() {
+  if (state.current.status === "unlabelled") state.current.status = "in_progress";
+  state.dirty = true;
+  refit();
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(saveNow, SAVE_DELAY_MS);
+  render();
+}
+
+async function saveNow() {
+  clearTimeout(state.saveTimer);
+  if (!state.dirty || state.saving) return;
+  const body = labelDocument();
+  state.labels.set(body.frame, body);
+  state.loadedUpdatedAt = body.updated_at;
+  state.dirty = false;
+  state.saving = true;
+  setSaveState("Saving…");
+  try {
+    if (state.db) await state.db.collection("labels").doc(body.frame).set(body);
+    else saveLocally();
+    setSaveState(state.db ? "Saved" : "Saved in this browser only");
+  } catch (error) {
+    state.dirty = true;
+    setSaveState(error?.code === "quota_exceeded" ? "Not saved: the label store is full" : "Not saved yet; retrying on your next change");
+  } finally {
+    state.saving = false;
+    if (state.dirty) state.saveTimer = setTimeout(saveNow, SAVE_DELAY_MS);
+  }
+  renderQueue();
+  renderTally();
+}
+
+function saveLocally() {
+  try { localStorage.setItem("afl-kp-labels", JSON.stringify([...state.labels.values()])); } catch (_) { /* storage blocked */ }
+}
+function loadLocally() {
+  try {
+    const raw = localStorage.getItem("afl-kp-labels");
+    if (raw) JSON.parse(raw).forEach(doc => state.labels.set(doc.frame, doc));
+  } catch (_) { /* storage blocked or corrupt: start empty */ }
+}
+function setSaveState(text) { document.getElementById("save-state").textContent = text; }
+
+async function goToFrame(index) {
+  if (index < 0 || index >= state.manifest.frames.length) return;
+  await saveNow();
+  state.frameIndex = index;
+  state.selected = null;
+  loadCurrentFromLabel();
+  loadImage();
+  render();
+}
+function stepFrame(direction) {
+  const frames = visibleFrames(), at = frames.findIndex(f => f.id === currentFrame().id);
+  const target = frames[at + direction];
+  if (target) goToFrame(state.manifest.frames.indexOf(target));
+}
+function nextUnlabelled() {
+  const frames = visibleFrames(), at = frames.findIndex(f => f.id === currentFrame().id);
+  const ordered = [...frames.slice(at + 1), ...frames.slice(0, at)];
+  const target = ordered.find(f => !["done", "skipped"].includes(labelStatus(f.id)));
+  if (target) goToFrame(state.manifest.frames.indexOf(target));
+  else render();
+}
+
+async function finishFrame(status) {
+  if (status === "done" && state.fit?.problem) { flashHint(state.fit.problem); return; }
+  if (status === "done" && Object.keys(state.current.placed).length === 0) { flashHint("Place at least one keypoint, or skip a frame with no ground in view."); return; }
+  state.current.status = status;
+  state.dirty = true;
+  await saveNow();
+  nextUnlabelled();
+}
+
+function copyFromLastOfAngle() {
+  const frame = currentFrame();
+  const candidates = state.manifest.frames
+    .filter(f => f.angle === frame.angle && f.id !== frame.id && state.labels.get(f.id)?.placed && Object.keys(state.labels.get(f.id).placed).length)
+    .sort((a, b) => Math.abs(a.video_s - frame.video_s) - Math.abs(b.video_s - frame.video_s));
+  const source = candidates.find(f => f.video_s < frame.video_s) || candidates[0];
+  if (!source) { flashHint("No labelled frame of this angle to copy yet."); return; }
+  state.current.placed = structuredClone(state.labels.get(source.id).placed);
+  state.current.hidden = new Set();
+  flashHint(`Copied the points from ${source.id}. Drag them onto this frame's lines.`);
+  markChanged();
+}
+
+// ---------------------------------------------------------------------------
+// Drawing: the frame, the projected template, and the keypoints
+// ---------------------------------------------------------------------------
+const view = document.getElementById("view");
+const ctx = view.getContext("2d");
+const loupe = document.getElementById("loupe");
+const loupeCtx = loupe.getContext("2d");
+
+function loadImage() {
+  const frame = currentFrame(), image = new Image();
+  state.imageReady = false;
+  image.onload = () => { if (state.image === image) { state.imageReady = true; resetView(); render(); } };
+  image.onerror = () => { if (state.image === image) flashHint(`Couldn't load ${frame.file}.`); };
+  image.src = "frames/" + frame.file;
+  state.image = image;
+}
+
+function sizeCanvas() {
+  const frame = currentFrame(), width = view.clientWidth, dpr = window.devicePixelRatio || 1;
+  const height = Math.round(width * frame.height / frame.width);
+  view.style.height = height + "px";
+  view.width = Math.round(width * dpr);
+  view.height = Math.round(height * dpr);
+  return { width, height, dpr };
+}
+function resetView() {
+  const frame = currentFrame(), width = view.clientWidth || 960;
+  state.view.fitScale = width / frame.width;
+  Object.assign(state.view, { scale: state.view.fitScale, x: 0, y: 0 });
+}
+function toScreen(x, y) { return { x: x * state.view.scale + state.view.x, y: y * state.view.scale + state.view.y }; }
+function toImage(sx, sy) { return { x: (sx - state.view.x) / state.view.scale, y: (sy - state.view.y) / state.view.scale }; }
+function clampView() {
+  const frame = currentFrame(), v = state.view, w = view.clientWidth, h = view.clientHeight;
+  v.scale = Math.min(Math.max(v.scale, v.fitScale), v.fitScale * 12);
+  v.x = Math.min(0, Math.max(w - frame.width * v.scale, v.x));
+  v.y = Math.min(0, Math.max(h - frame.height * v.scale, v.y));
+}
+
+function drawTemplate(context, transform) {
+  if (!state.showTemplate || !state.fit?.H || state.fit.mirrored) return;
+  context.lineWidth = 1.6;
+  for (const line of state.schema.lines) {
+    context.strokeStyle = "rgba(255, 95, 210, 0.9)";
+    context.setLineDash(line.painted ? [] : [7, 5]);
+    context.beginPath();
+    let penDown = false;
+    for (const [gx, gy] of line.points) {
+      const p = applyH(state.fit.H, gx, gy);
+      if (!p.inFront || !Number.isFinite(p.x) || Math.abs(p.x) > 1e5 || Math.abs(p.y) > 1e5) { penDown = false; continue; }
+      const s = transform(p.x, p.y);
+      if (penDown) context.lineTo(s.x, s.y); else context.moveTo(s.x, s.y);
+      penDown = true;
+    }
+    context.stroke();
+  }
+  context.setLineDash([]);
+}
+
+function drawKeypoints(context, transform, withLabels) {
+  for (const kp of state.schema.keypoints) {
+    const p = keypointPosition(kp);
+    if (!p || !insideFrame(p)) continue;
+    const s = transform(p.x, p.y), covered = state.current.hidden.has(kp.name), selected = state.selected === kp.name;
+    const radius = selected ? 7 : 5;
+    context.lineWidth = 2;
+    context.beginPath();
+    if (kp.kind === "boundary") {
+      context.moveTo(s.x, s.y - radius - 1); context.lineTo(s.x + radius + 1, s.y);
+      context.lineTo(s.x, s.y + radius + 1); context.lineTo(s.x - radius - 1, s.y); context.closePath();
+    } else {
+      context.arc(s.x, s.y, radius, 0, Math.PI * 2);
+    }
+    if (p.source === "placed") {
+      context.fillStyle = covered ? "rgba(147, 163, 154, 0.9)" : "#ffd23f";
+      context.fill();
+      context.strokeStyle = "#1b1600";
+      context.stroke();
+    } else {
+      context.strokeStyle = covered ? "rgba(147, 163, 154, 0.95)" : "#4fe3ff";
+      context.setLineDash(covered ? [3, 3] : []);
+      context.stroke();
+      context.setLineDash([]);
+    }
+    if (selected) {
+      context.strokeStyle = "#ffd23f";
+      context.lineWidth = 1.5;
+      context.beginPath(); context.arc(s.x, s.y, radius + 5, 0, Math.PI * 2); context.stroke();
+    }
+    if (withLabels && selected) {  // only the selected point is named: neighbouring names overlap
+      context.font = "500 12px 'IBM Plex Mono', monospace";
+      const text = kp.name + (covered ? " (covered)" : "");
+      const tw = context.measureText(text).width;
+      context.fillStyle = "rgba(0,0,0,0.65)";
+      context.fillRect(s.x + 10, s.y - 20, tw + 8, 17);
+      context.fillStyle = "#ffd23f";
+      context.fillText(text, s.x + 14, s.y - 7);
+    }
+  }
+  // Residuals: a red tick from each placed point to where the template puts it (for a line point,
+  // its distance across the line).
+  if (state.fit?.H && !state.fit.mirrored) {
+    context.strokeStyle = "#ff6b5f";
+    context.lineWidth = 2;
+    for (const [name, r] of state.fit.residuals) {
+      if (r.error < 1) continue;
+      const a = transform(...r.from), b = transform(r.x, r.y);
+      context.beginPath(); context.moveTo(a.x, a.y); context.lineTo(b.x, b.y); context.stroke();
+    }
+  }
+}
+
+function render() {
+  if (!state.manifest) return;
+  const { width, height, dpr } = sizeCanvas();
+  if (!state.view.fitScale || Math.abs(state.view.fitScale - width / currentFrame().width) > 1e-6) {
+    const ratio = (width / currentFrame().width) / (state.view.fitScale || 1);
+    state.view.fitScale = width / currentFrame().width;
+    state.view.scale *= ratio; state.view.x *= ratio; state.view.y *= ratio;
+  }
+  clampView();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, width, height);
+  if (state.imageReady) {
+    ctx.imageSmoothingEnabled = state.view.scale < 2;
+    ctx.drawImage(state.image, state.view.x, state.view.y, currentFrame().width * state.view.scale, currentFrame().height * state.view.scale);
+  }
+  drawTemplate(ctx, toScreen);
+  drawKeypoints(ctx, toScreen, true);
+  document.getElementById("zoom-level").textContent = (state.view.scale / state.view.fitScale).toFixed(1) + "×";
+  if (!hintTimer) document.getElementById("hint").textContent = defaultHint();
+  renderSide();
+  renderFit();
+  renderQueue();
+  renderTally();
+}
+
+let pointer = null; // last pointer position over the stage, in screen px
+function renderLoupe() {
+  loupe.hidden = !(state.showLoupe && pointer && state.imageReady);
+  if (loupe.hidden) return;
+  loupe.classList.toggle("at-right", pointer.x < view.clientWidth / 2);
+  loupe.classList.toggle("at-left", pointer.x >= view.clientWidth / 2);
+  const centre = toImage(pointer.x, pointer.y);
+  const zoom = 4 * Math.max(1, state.view.scale);   // loupe px per image px (loupe canvas is 2x its CSS size)
+  const half = loupe.width / 2;
+  const transform = (x, y) => ({ x: (x - centre.x) * zoom + half, y: (y - centre.y) * zoom + half });
+  loupeCtx.setTransform(1, 0, 0, 1, 0, 0);
+  loupeCtx.fillStyle = "#000"; loupeCtx.fillRect(0, 0, loupe.width, loupe.height);
+  loupeCtx.imageSmoothingEnabled = false;
+  const span = loupe.width / zoom;
+  loupeCtx.drawImage(state.image, centre.x - span / 2, centre.y - span / 2, span, span, 0, 0, loupe.width, loupe.height);
+  drawTemplate(loupeCtx, transform);
+  drawKeypoints(loupeCtx, transform, false);
+  loupeCtx.strokeStyle = "rgba(255, 210, 63, 0.9)"; loupeCtx.lineWidth = 1.5;
+  loupeCtx.beginPath();
+  loupeCtx.moveTo(half, half - 26); loupeCtx.lineTo(half, half - 7); loupeCtx.moveTo(half, half + 7); loupeCtx.lineTo(half, half + 26);
+  loupeCtx.moveTo(half - 26, half); loupeCtx.lineTo(half - 7, half); loupeCtx.moveTo(half + 7, half); loupeCtx.lineTo(half + 26, half);
+  loupeCtx.stroke();
+}
+
+function renderFit() {
+  const el = document.getElementById("fit"), fit = state.fit, placedCount = Object.keys(state.current.placed).length;
+  const inFrame = state.schema.keypoints.filter(kp => insideFrame(keypointPosition(kp))).length;
+  const covered = [...state.current.hidden].length;
+  let quality;
+  if (fit.problem) quality = `<span class="problem">${fit.problem}</span>`;
+  else if (fit.rms == null) quality = `<span class="pill idle">no fit yet</span> ${fit.needed} more corner${fit.needed === 1 ? "" : "s"} to draw the template`;
+  else {
+    const tone = fit.rms <= 2 ? "good" : fit.rms <= 4 ? "warn" : "bad";
+    quality = `<span class="pill ${tone}">fit ${fit.rms.toFixed(1)} px</span> over ${fit.points} points`;
+    if (fit.rms > 10) quality += ` <span class="problem">A click is off its marking: follow the longest red tick.</span>`;
+  }
+  el.innerHTML = `${quality}<span>placed <b class="mono">${placedCount}</b></span><span>in frame <b class="mono">${inFrame}</b>/40</span><span>covered <b class="mono">${covered}</b></span><span>status <b>${state.current.status.replace("_", " ")}</b></span>`;
+}
+
+// ---------------------------------------------------------------------------
+// Ground diagram: turned to match each camera, so it looks like the frame
+// ---------------------------------------------------------------------------
+// Returns diagram coordinates (SVG units = metres) for ground (x, y), per angle.
+function diagramTransform(angle) {
+  switch (angle) {
+    case "behind_left": return (x, y) => [-y, -x];   // looking from behind the L goal: L end at the bottom, near wing on the right
+    case "behind_right": return (x, y) => [y, x];    // looking from behind the R goal: R end at the bottom, near wing on the left
+    default: return (x, y) => [x, -y];               // side and broadcast: from the near wing, L end on the left
+  }
+}
+let diagramAngle = null;
+function buildDiagram(angle) {
+  const t = diagramTransform(angle), L = state.schema.length_m, W = state.schema.width_m;
+  const sideways = angle === "behind_left" || angle === "behind_right";
+  const halfW = (sideways ? W : L) / 2 + 6, halfH = (sideways ? L : W) / 2 + 12;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `${-halfW} ${-halfH} ${2 * halfW} ${2 * halfH}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `Ground diagram as seen from the ${ANGLE_LABELS[angle]} camera`);
+  for (const line of state.schema.lines) {
+    const path = document.createElementNS(ns, "polyline");
+    path.setAttribute("points", line.points.map(([x, y]) => t(x, y).join(",")).join(" "));
+    path.setAttribute("class", "marking" + (line.painted ? "" : " approx"));
+    svg.appendChild(path);
+  }
+  // Camera position marker
+  const cam = { broadcast: [0, -W / 2 - 7], side: [0, -W / 2 - 7], behind_left: [-L / 2 - 8, 0], behind_right: [L / 2 + 8, 0] }[angle];
+  const [cx, cy] = t(cam[0], cam[1]);
+  const label = document.createElementNS(ns, "text");
+  label.setAttribute("x", cx); label.setAttribute("y", cy + 2.5); label.setAttribute("text-anchor", "middle");
+  label.setAttribute("class", "camera");
+  label.textContent = "camera";
+  svg.appendChild(label);
+  for (const kp of state.schema.keypoints) {
+    const [x, y] = t(kp.x, kp.y);
+    const group = document.createElementNS(ns, "g");
+    group.setAttribute("class", `kp ${kp.kind}`);
+    group.dataset.name = kp.name;
+    group.setAttribute("tabindex", "0");
+    group.setAttribute("role", "button");
+    group.setAttribute("aria-label", `${kp.name}: ${kp.description}`);
+    const title = document.createElementNS(ns, "title");
+    title.textContent = `${kp.name} — ${kp.description}`;
+    group.appendChild(title);
+    const ring = document.createElementNS(ns, "circle");
+    ring.setAttribute("class", "ring"); ring.setAttribute("cx", x); ring.setAttribute("cy", y); ring.setAttribute("r", 4.4);
+    group.appendChild(ring);
+    let dot;
+    if (kp.kind === "boundary") {
+      dot = document.createElementNS(ns, "rect");
+      dot.setAttribute("x", x - 2); dot.setAttribute("y", y - 2); dot.setAttribute("width", 4); dot.setAttribute("height", 4);
+      dot.setAttribute("transform", `rotate(45 ${x} ${y})`);
+    } else {
+      dot = document.createElementNS(ns, "circle");
+      dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("r", kp.kind === "intersection" ? 2.6 : 2.1);
+    }
+    dot.setAttribute("class", "dot");
+    group.appendChild(dot);
+    group.addEventListener("click", () => selectPoint(kp.name));
+    group.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); selectPoint(kp.name); } });
+    svg.appendChild(group);
+  }
+  const holder = document.getElementById("diagram");
+  holder.replaceChildren(svg);
+  diagramAngle = angle;
+}
+
+function renderSide() {
+  const frame = currentFrame();
+  if (diagramAngle !== frame.angle) buildDiagram(frame.angle);
+  document.getElementById("diagram-title").textContent = `Ground from ${ANGLE_LABELS[frame.angle]}`;
+  for (const group of document.querySelectorAll("#diagram .kp")) {
+    const kp = state.keypointByName.get(group.dataset.name), p = keypointPosition(kp);
+    group.classList.toggle("placed", kp.name in state.current.placed);
+    group.classList.toggle("in-frame", insideFrame(p));
+    group.classList.toggle("covered", state.current.hidden.has(kp.name));
+    group.classList.toggle("selected", state.selected === kp.name);
+  }
+  const panel = document.getElementById("selected-point");
+  if (state.selected) {
+    const kp = state.keypointByName.get(state.selected);
+    const kindText = { intersection: "Corner: click it exactly.", on_line: "On a line: click anywhere on this painted line; it snaps along the line to its spot.", boundary: "Arc meets boundary: drag onto the crossing. Labelled, not used to fit." }[kp.kind];
+    const where = kp.name in state.current.placed ? "Placed by you." : insideFrame(keypointPosition(kp)) ? "Placed by the template." : "Not in this frame yet.";
+    panel.innerHTML = `<div class="name">${kp.name}</div><div>${kp.description}</div><div class="kind">${kindText} ${where}</div>`;
+  } else {
+    panel.innerHTML = `<div class="name">No keypoint selected</div><div class="kind">${STARTER_HINTS[frame.angle]}</div>`;
+  }
+  document.getElementById("toggle-covered").disabled = !state.selected;
+  document.getElementById("remove-point").disabled = !(state.selected && state.selected in state.current.placed);
+  document.getElementById("frame-name").textContent =
+    `${ANGLE_LABELS[frame.angle]} · Q${frame.period} ${clock(frame.period_secs)} · ${frame.id}`;
+  document.getElementById("prev").disabled = visibleFrames()[0]?.id === frame.id;
+  document.getElementById("next").disabled = visibleFrames().at(-1)?.id === frame.id;
+}
+function clock(seconds) { const s = Math.round(seconds); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+
+// ---------------------------------------------------------------------------
+// Queue and tally
+// ---------------------------------------------------------------------------
+function renderTabs() {
+  const tabs = document.getElementById("tabs");
+  tabs.replaceChildren(...["all", ...Object.keys(ANGLE_LABELS)].map(angle => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = angle === "all" ? "All angles" : ANGLE_LABELS[angle];
+    button.setAttribute("aria-pressed", String(state.angleFilter === angle));
+    button.addEventListener("click", () => {
+      state.angleFilter = angle;
+      renderTabs();
+      if (angle !== "all" && currentFrame().angle !== angle) {
+        const first = visibleFrames().find(f => !["done", "skipped"].includes(labelStatus(f.id))) || visibleFrames()[0];
+        if (first) { goToFrame(state.manifest.frames.indexOf(first)); return; }
+      }
+      render();
+    });
+    return button;
+  }));
+}
+function renderQueue() {
+  const chips = document.getElementById("chips");
+  chips.replaceChildren(...visibleFrames().map(frame => {
+    const button = document.createElement("button");
+    button.type = "button";
+    const status = frame.id === state.current.frame ? (state.current.status) : labelStatus(frame.id);
+    button.className = `chip ${status}`;
+    button.textContent = `${ANGLE_LABELS[frame.angle].replace("Behind ", "")} Q${frame.period} ${clock(frame.period_secs)}`;
+    button.title = `${frame.id}: ${status.replace("_", " ")}`;
+    button.setAttribute("aria-current", String(frame.id === currentFrame().id));
+    button.addEventListener("click", () => goToFrame(state.manifest.frames.indexOf(frame)));
+    return button;
+  }));
+}
+function renderTally() {
+  const frames = state.manifest.frames, count = status => frames.filter(f => labelStatus(f.id) === status).length;
+  const perAngle = Object.keys(ANGLE_LABELS).map(angle => {
+    const of = frames.filter(f => f.angle === angle), done = of.filter(f => labelStatus(f.id) === "done").length;
+    return `${ANGLE_LABELS[angle]} <b class="mono">${done}/${of.length}</b>`;
+  });
+  document.getElementById("tally").innerHTML =
+    `${state.manifest.venue} ${state.manifest.length_m}×${state.manifest.width_m} m · ` +
+    `<span><b class="mono">${count("done")}</b> done</span><span><b class="mono">${count("skipped")}</b> skipped</span>` +
+    `<span><b class="mono">${count("in_progress")}</b> started</span> · ${perAngle.join(" · ")}`;
+}
+
+// ---------------------------------------------------------------------------
+// Editing
+// ---------------------------------------------------------------------------
+function selectPoint(name) { state.selected = name; render(); }
+function placeSelected(x, y) {
+  if (!state.selected) { flashHint("Pick a keypoint on the diagram first, or drag one of the dots."); return; }
+  state.current.placed[state.selected] = [round2(x), round2(y)];
+  markChanged();
+}
+function round2(v) { return Math.round(v * 100) / 100; }
+function toggleCovered(name) {
+  if (!name) return;
+  if (state.current.hidden.has(name)) state.current.hidden.delete(name); else state.current.hidden.add(name);
+  markChanged();
+}
+function removePoint(name) {
+  if (!name || !(name in state.current.placed)) return;
+  delete state.current.placed[name];
+  state.current.hidden.delete(name);
+  markChanged();
+}
+function nearestKeypoint(sx, sy) {
+  let best = null, bestDistance = GRAB_RADIUS_PX;
+  for (const kp of state.schema.keypoints) {
+    const p = keypointPosition(kp);
+    if (!p || !insideFrame(p)) continue;
+    const s = toScreen(p.x, p.y), d = Math.hypot(s.x - sx, s.y - sy);
+    if (d < bestDistance) { best = kp.name; bestDistance = d; }
+  }
+  return best;
+}
+let hintTimer = null;
+function flashHint(text) {
+  const hint = document.getElementById("hint");
+  hint.textContent = text;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { hintTimer = null; hint.textContent = defaultHint(); }, 5000);
+}
+function defaultHint() {
+  if (!state.selected) return "Pick a keypoint on the diagram, then click it on the frame.";
+  return state.selected in state.current.placed
+    ? `${state.selected}: drag it, nudge with the arrow keys, or click empty ground to move it there.`
+    : `Click on the frame to place ${state.selected}.`;
+}
+
+// Pointer gestures on the frame:
+// - drag a dot: move that keypoint (it becomes yours);
+// - click: place the picked keypoint if it isn't placed yet; otherwise select the dot under the
+//   pointer, or move the picked keypoint to an empty spot;
+// - drag empty ground: pan (when zoomed in).
+let gesture = null;
+const pointers = new Map();
+function stagePoint(event) { const r = view.getBoundingClientRect(); return { x: event.clientX - r.left, y: event.clientY - r.top }; }
+view.addEventListener("pointerdown", event => {
+  if (event.button === 2) return;
+  view.setPointerCapture(event.pointerId);
+  const p = stagePoint(event);
+  pointers.set(event.pointerId, p);
+  if (pointers.size === 2) { gesture = { type: "pinch", ...pinchState() }; return; }
+  gesture = { type: "press", start: p, grabbed: nearestKeypoint(p.x, p.y), moved: false, viewStart: { ...state.view } };
+});
+view.addEventListener("pointermove", event => {
+  const p = stagePoint(event);
+  pointer = p;
+  if (pointers.has(event.pointerId)) pointers.set(event.pointerId, p);
+  if (gesture?.type === "pinch" && pointers.size === 2) {
+    const now = pinchState(), v = state.view, factor = now.distance / gesture.distance;
+    const anchor = toImage(gesture.centre.x, gesture.centre.y);
+    v.scale = gesture.scale * factor;
+    v.x = now.centre.x - anchor.x * v.scale; v.y = now.centre.y - anchor.y * v.scale;
+    gesture.distance = now.distance; gesture.scale = v.scale; gesture.centre = now.centre;
+    render();
+  } else if (gesture?.type === "press") {
+    if (!gesture.moved && Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > DRAG_START_PX) gesture.moved = true;
+    if (gesture.moved && gesture.grabbed) {
+      state.selected = gesture.grabbed;
+      const ip = toImage(p.x, p.y);
+      state.current.placed[gesture.grabbed] = [round2(ip.x), round2(ip.y)];
+      refit();
+      render();
+    } else if (gesture.moved) {
+      document.getElementById("stage").classList.add("panning");
+      state.view.x = gesture.viewStart.x + (p.x - gesture.start.x);
+      state.view.y = gesture.viewStart.y + (p.y - gesture.start.y);
+      render();
+    }
+  }
+  renderLoupe();
+});
+function clickOnFrame(at, dotUnderPointer) {
+  const pickedButUnplaced = state.selected && !(state.selected in state.current.placed);
+  if (!pickedButUnplaced && dotUnderPointer) { selectPoint(dotUnderPointer); return; }
+  const ip = toImage(at.x, at.y);
+  placeSelected(ip.x, ip.y);
+}
+function endPointer(event) {
+  pointers.delete(event.pointerId);
+  document.getElementById("stage").classList.remove("panning");
+  if (gesture?.type === "press" && event.type === "pointerup") {
+    if (gesture.moved && gesture.grabbed) markChanged();
+    else if (!gesture.moved) clickOnFrame(gesture.start, gesture.grabbed);
+  }
+  if (pointers.size === 0) gesture = null;
+}
+view.addEventListener("pointerup", endPointer);
+view.addEventListener("pointercancel", endPointer);
+view.addEventListener("pointerleave", () => { pointer = null; renderLoupe(); });
+view.addEventListener("contextmenu", event => {
+  event.preventDefault();
+  const p = stagePoint(event), name = nearestKeypoint(p.x, p.y);
+  if (name) { state.selected = name; toggleCovered(name); }
+});
+view.addEventListener("wheel", event => {
+  event.preventDefault();
+  const p = stagePoint(event), anchor = toImage(p.x, p.y), v = state.view;
+  v.scale *= Math.exp(-event.deltaY * 0.0015);
+  clampView();
+  v.x = p.x - anchor.x * v.scale; v.y = p.y - anchor.y * v.scale;
+  render(); renderLoupe();
+}, { passive: false });
+function pinchState() {
+  const [a, b] = [...pointers.values()];
+  return { distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, centre: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, scale: state.view.scale };
+}
+
+document.addEventListener("keydown", event => {
+  if (event.target.closest("input, textarea")) { if (event.key === "Escape") event.target.blur(); return; }
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const step = event.shiftKey ? 5 : 1, nudges = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (event.key in nudges && state.selected) {
+    const at = state.current.placed[state.selected] || (() => { const p = keypointPosition(state.keypointByName.get(state.selected)); return p ? [p.x, p.y] : null; })();
+    if (!at) return;
+    event.preventDefault();
+    state.current.placed[state.selected] = [round2(at[0] + nudges[event.key][0]), round2(at[1] + nudges[event.key][1])];
+    markChanged();
+    return;
+  }
+  const actions = {
+    Enter: () => finishFrame("done"), s: () => finishFrame("skipped"), S: () => finishFrame("skipped"),
+    "[": () => stepFrame(-1), "]": () => stepFrame(1),
+    h: () => toggleCovered(state.selected), H: () => toggleCovered(state.selected),
+    Delete: () => removePoint(state.selected), Backspace: () => removePoint(state.selected),
+    t: () => toggleTemplate(), T: () => toggleTemplate(),
+    "0": () => { resetView(); render(); }, c: () => copyFromLastOfAngle(), C: () => copyFromLastOfAngle(),
+    Escape: () => { state.selected = null; render(); },
+  };
+  // Enter on a focused button or diagram dot activates that control, not "done".
+  const onControl = event.target.closest("button, [role=button]");
+  if (event.key in actions && !(onControl && event.key === "Enter")) { event.preventDefault(); actions[event.key](); }
+});
+function toggleTemplate() {
+  state.showTemplate = !state.showTemplate;
+  document.getElementById("show-template").checked = state.showTemplate;
+  render();
+}
+
+document.getElementById("prev").addEventListener("click", () => stepFrame(-1));
+document.getElementById("next").addEventListener("click", () => stepFrame(1));
+document.getElementById("copy-previous").addEventListener("click", copyFromLastOfAngle);
+document.getElementById("toggle-covered").addEventListener("click", () => toggleCovered(state.selected));
+document.getElementById("remove-point").addEventListener("click", () => removePoint(state.selected));
+document.getElementById("clear").addEventListener("click", () => {
+  state.current.placed = {}; state.current.hidden = new Set(); state.current.status = "in_progress"; markChanged();
+});
+document.getElementById("skip").addEventListener("click", () => finishFrame("skipped"));
+document.getElementById("done").addEventListener("click", () => finishFrame("done"));
+document.getElementById("show-template").addEventListener("change", e => { state.showTemplate = e.target.checked; render(); });
+document.getElementById("show-loupe").addEventListener("change", e => { state.showLoupe = e.target.checked; renderLoupe(); });
+document.getElementById("note").addEventListener("input", e => { state.current.note = e.target.value; markChanged(); });
+document.getElementById("download").addEventListener("click", downloadLabels);
+window.addEventListener("resize", () => render());
+
+async function downloadLabels() {
+  await saveNow();
+  const payload = JSON.stringify({
+    schema_version: state.schema.schema_version, match_id: state.manifest.match_id, venue: state.manifest.venue,
+    exported_at: new Date().toISOString(), labels: [...state.labels.values()],
+  }, null, 1);
+  const filename = `keypoint-labels-${state.manifest.match_id}.json`;
+  if (state.downloads) {
+    try { await state.downloads.save({ filename, data: new Blob([payload], { type: "application/json" }) }); return; }
+    catch (error) { if (error?.code === "declined") return; }
+  }
+  try { await navigator.clipboard.writeText(payload); flashHint("Downloads aren't available here, so the labels JSON was copied to the clipboard."); }
+  catch (_) { flashHint("Couldn't download or copy the labels here; they are still saved in the page."); }
+}
+
+// ---------------------------------------------------------------------------
+// Start: frames and schema first (the page works without the store), then saved labels.
+// ---------------------------------------------------------------------------
+async function start() {
+  const [manifest, schema] = await Promise.all([fetch("frames.json").then(r => r.json()), fetch("schema.json").then(r => r.json())]);
+  state.manifest = manifest;
+  state.schema = schema;
+  schema.keypoints.forEach(kp => state.keypointByName.set(kp.name, kp));
+  renderTabs();
+  loadCurrentFromLabel();
+  loadImage();
+  render();
+  connectStore();
+}
+
+async function connectStore() {
+  const banner = document.getElementById("banner");
+  let db = null;
+  try { db = await window.claude?.use?.("db"); } catch (_) { db = null; }
+  try { state.downloads = await window.claude?.use?.("downloads"); } catch (_) { state.downloads = null; }
+  if (!db) {
+    loadLocally();
+    banner.textContent = "Labels are saving in this browser only. Open this page on claude.ai while signed in to share them with Claude.";
+    banner.hidden = false;
+    loadCurrentFromLabel(); render();
+    return;
+  }
+  state.db = db;
+  setSaveState("Loading saved labels…");
+  const slow = setTimeout(() => setSaveState("Saved labels can't be reached yet; new work will save when they can."), 10000);
+  db.collection("labels").onSnapshot(snapshot => {
+    if (!snapshot.metadata.fromCache) { clearTimeout(slow); if (!state.dirty) setSaveState(""); }
+    for (const doc of snapshot.docs) state.labels.set(doc.id, doc.data());
+    for (const change of snapshot.docChanges()) if (change.type === "removed") state.labels.delete(change.doc.id);
+    // Take in a newer save of the open frame (another tab or person) unless there are unsaved edits.
+    const saved = state.current && state.labels.get(state.current.frame);
+    if (saved && !state.dirty && !state.saving && saved.updated_at !== state.loadedUpdatedAt) loadCurrentFromLabel();
+    render();
+  }, error => {
+    clearTimeout(slow);
+    setSaveState(error.code === "revoked" ? "Saving is no longer available on this page." : "Saved labels can't be reached right now.");
+  });
+}
+
+start().catch(error => {
+  document.getElementById("tally").textContent = "Couldn't load the frames for this page.";
+  console.error(error);
+});
+</script>
